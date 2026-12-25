@@ -96,7 +96,7 @@
         <field name="name">slide.channel.partner.eligible.list</field>
         <field name="model">slide.channel.partner</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0" delete="0" no_open="1">
+            <list create="0" edit="0" delete="0">
                 <field name="partner_id"/><field name="channel_id"/><field name="completion_date"/>
             </list>
         </field>
