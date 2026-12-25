@@ -52,7 +52,6 @@ class Enrollment(models.Model):
             course = member.channel_id
             required = exams.get(course, ())
             passed = {s.id: evidence.get((member.partner_id.id, s.id)) for s in required}
-            error = False
             if not member.active:
                 code, reason = 'ARCHIVED_ENROLLMENT', _("Enrollment is archived.")
             elif not member.partner_id.active or not course.active or member.member_status == 'invited':

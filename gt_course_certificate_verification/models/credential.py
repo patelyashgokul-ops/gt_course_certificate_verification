@@ -2,6 +2,17 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
 
+class Partner(models.Model):
+    _inherit = 'res.partner'
+
+    def write(self, vals):
+        if vals.get('company_id') and self.env['gt.course.credential'].sudo().search_count([
+            ('partner_id', 'in', self.ids), ('company_id', '!=', vals['company_id']),
+        ], limit=1):
+            raise ValidationError(_("Keep this learner shared or in the credential's issuer company."))
+        return super().write(vals)
+
+
 class Credential(models.Model):
     _name = 'gt.course.credential'
     _description = 'Course Credential'
@@ -34,7 +45,7 @@ class Credential(models.Model):
     def create(self, vals_list):
         self.check_access('create')
         keys = {'company_id', 'channel_id', 'partner_id', 'enrollment_id'}
-        if any(set(vals) != keys for vals in vals_list):
+        if any(set(vals) != keys or not all(vals.values()) for vals in vals_list):
             raise AccessError(_("Provide only the four credential identity fields."))
         members = self.env['slide.channel.partner'].browse([v['enrollment_id'] for v in vals_list])
         results = members._certificate_eligibility()

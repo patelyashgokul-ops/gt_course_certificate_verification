@@ -129,7 +129,7 @@ class Certificate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
-        if any(set(vals) != {'credential_id'} for vals in vals_list):
+        if any(set(vals) != {'credential_id'} or not vals['credential_id'] for vals in vals_list):
             raise AccessError(_("Only a credential can be supplied when preparing a draft."))
         credentials = self.env['gt.course.credential'].browse([v['credential_id'] for v in vals_list])
         credentials.check_access('read')
