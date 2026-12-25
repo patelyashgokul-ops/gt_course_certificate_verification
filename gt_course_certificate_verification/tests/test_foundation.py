@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 from psycopg2.errors import RestrictViolation, UniqueViolation
 
 from odoo.exceptions import AccessError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 from odoo.tools import mute_logger
 
 from ..models.certificate import effective_status
@@ -246,3 +246,45 @@ class TestFoundation(CertificateCase):
         draft = self.draft()
         self.assertEqual(draft.effective_status, 'draft')
         self.assertFalse(draft.search([('effective_status', '=', 'expired')]))
+
+    def test_native_course_author(self):
+        author = new_test_user(self.env, login='gt_author', groups='website_slides.group_website_slides_manager',
+                               context={'no_reset_password': True})
+        course = self.course.with_user(author).create({'name': 'Unconfigured course'})
+        course.write({'name': 'Renamed course'})
+        self.assertFalse(course.sudo().gt_enabled)
+        with self.assertRaises(AccessError):
+            course.write(self.policy(self.site))
+        with self.assertRaises(AccessError):
+            course.with_context(default_gt_enabled=True).create({'name': 'Forged', **self.policy(self.site)})
+
+    def test_private_material(self):
+        draft = self.draft()
+        attachment = self.env['ir.attachment'].create({
+            'name': 'Private evidence', 'raw': b'Private', 'res_model': draft._name, 'res_id': draft.id,
+        })
+        message = self.env['mail.message'].create({
+            'model': draft._name, 'res_id': draft.id, 'body': 'Audit entry', 'message_type': 'notification',
+        })
+        for user in (self.other, self.public, self.portal, self.internal):
+            with self.assertRaises(AccessError):
+                attachment.with_user(user).read(['raw'])
+            with self.assertRaises(AccessError):
+                message.with_user(user).read(['body'])
+        with self.assertRaises(AccessError):
+            attachment.with_user(self.officer).write({'public': True})
+        with self.assertRaises(AccessError):
+            message.with_user(self.officer).unlink()
+
+    def test_shared_course(self):
+        self.course.website_id = False
+        self.assertTrue(self.result()['eligible'])
+        with self.assertRaises(ValidationError):
+            self.course.write({'gt_company_id': False})
+        with self.assertRaises(AccessError):
+            self.course.with_user(self.manager).create(dict(name='Foreign', **self.policy(self.site_b)))
+
+    def test_invalidated_exam(self):
+        exam = self.assessment(self.course)
+        exam.is_published = False
+        self.assertEqual(self.result()['reason_code'], 'INVALID_CONFIGURATION')
