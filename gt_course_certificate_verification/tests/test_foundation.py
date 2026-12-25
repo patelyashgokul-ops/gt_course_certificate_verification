@@ -288,3 +288,30 @@ class TestFoundation(CertificateCase):
         exam = self.assessment(self.course)
         exam.is_published = False
         self.assertEqual(self.result()['reason_code'], 'INVALID_CONFIGURATION')
+
+    def test_learner_company_change(self):
+        learner = self.user('learner', 'base.group_portal', self.a)
+        _, member = self.enroll(self.site, learner)
+        self.draft(member=member)
+        with self.assertRaises(ValidationError):
+            learner.partner_id.write({'company_id': self.b.id})
+
+    def test_officer_navigation(self):
+        action = self.env.ref('gt_course_certificate_verification.eligible_action').with_user(self.officer).run()
+        self.assertIn(self.member.id, action['domain'][0][2])
+        with self.assertRaises(AccessError):
+            self.env.ref('gt_course_certificate_verification.eligible_action').with_user(self.internal).run()
+        draft = self.draft()
+        for model in (draft, draft.credential_id):
+            self.assertTrue(model.get_view(view_type='form')['arch'])
+
+    def test_dual_active_company(self):
+        first = self.draft()
+        _, member = self.enroll(self.site_b, self.other)
+        second = self.draft(self.other, member)
+        for company, record in [(self.a, first), (self.b, second)]:
+            scoped = self.Certificate.with_user(self.both).with_context(allowed_company_ids=company.ids)
+            self.assertEqual(scoped.search([]), record)
+            self.assertEqual(scoped.search([]).credential_id.certificate_count, 1)
+        with self.assertRaises(AccessError):
+            self.Certificate.with_user(self.officer).with_context(allowed_company_ids=self.b.ids).search([])
