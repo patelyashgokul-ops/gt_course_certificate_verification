@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from psycopg2.errors import ForeignKeyViolation, UniqueViolation
+from psycopg2.errors import RestrictViolation, UniqueViolation
 
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
@@ -98,7 +98,10 @@ class TestFoundation(CertificateCase):
 
     def test_15_disabled(self):
         self.course.gt_enabled = False
-        self.assertEqual(self.result()['reason_code'], 'FEATURE_DISABLED')
+        with self.assertRaises(AccessError):
+            self.result()
+        self.assertEqual(self.member.with_user(self.manager)._certificate_eligibility()[self.member.id]['reason_code'],
+                         'FEATURE_DISABLED')
 
     def test_16_archived(self):
         self.member.action_archive()
@@ -162,7 +165,7 @@ class TestFoundation(CertificateCase):
     @mute_logger('odoo.sql_db')
     def test_25_source(self):
         draft = self.draft()
-        with self.assertRaises((ForeignKeyViolation, ValidationError)):
+        with self.assertRaises(RestrictViolation):
             self.member.unlink()
         self.member.action_archive()
         self.assertTrue(draft.exists())

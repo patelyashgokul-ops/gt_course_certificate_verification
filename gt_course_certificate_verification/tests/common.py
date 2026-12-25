@@ -11,7 +11,7 @@ class CertificateCase(TransactionCase):
         cls.a = cls.env.company
         cls.b = cls.env['res.company'].create({'name': 'Academy B'})
         cls.manager = cls.user('manager', MANAGER, cls.a)
-        cls.officer = cls.user('officer', OFFICER, cls.a)
+        cls.officer = cls.user('officer', OFFICER + ',base.group_allow_export', cls.a)
         cls.other = cls.user('officer_b', OFFICER, cls.b)
         cls.both = cls.user('dual', OFFICER, cls.a | cls.b)
         cls.internal = cls.user('internal', 'base.group_user', cls.a)
@@ -26,6 +26,7 @@ class CertificateCase(TransactionCase):
     @classmethod
     def user(cls, login, groups, companies):
         return new_test_user(cls.env, login='gt176_' + login, groups=groups, company_id=companies[0].id,
+                             context={'no_reset_password': True},
                              company_ids=[Command.set(companies.ids)])
 
     @classmethod

@@ -16,7 +16,7 @@ ORIGIN = re.compile(rf'(https?)://({LABEL}(?:\.{LABEL})*)(?::([1-9][0-9]{{0,4}})
 
 def check_manager(env, companies):
     if not env.su and (not env.user.has_group(MANAGER) or companies - env.companies):
-        raise AccessError(_("Only a certificate manager in the issuer company can configure this policy."))
+        raise AccessError(env._("Only a certificate manager in the issuer company can configure this policy."))
 
 
 class Company(models.Model):
@@ -26,9 +26,13 @@ class Company(models.Model):
 
     @api.constrains('gt_issuer_name')
     def _check_issuer(self):
-        check_manager(self.env, self)
         if any(c.gt_issuer_name and not c.gt_issuer_name.strip() for c in self):
             raise ValidationError(_("Enter a nonblank issuer name."))
+
+    def write(self, vals):
+        if 'gt_issuer_name' in vals:
+            check_manager(self.env, self)
+        return super().write(vals)
 
 
 class Website(models.Model):
@@ -41,7 +45,6 @@ class Website(models.Model):
 
     @api.constrains('gt_origin', 'gt_privacy')
     def _check_origin(self):
-        check_manager(self.env, self.company_id)
         for site in self:
             if not site.gt_origin:
                 if self.env['slide.channel'].sudo().with_context(active_test=False).search_count([
@@ -57,7 +60,17 @@ class Website(models.Model):
                     continue
             raise ValidationError(_("Use a trusted HTTPS origin without a path. HTTP is limited to localhost."))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        sites = super().create(vals_list)
+        configured = sites.sudo().filtered(lambda s: s.gt_origin or s.gt_privacy != 'masked')
+        if configured:
+            check_manager(self.env, configured.company_id)
+        return sites
+
     def write(self, vals):
+        if {'gt_origin', 'gt_privacy'} & vals.keys():
+            check_manager(self.env, self.company_id)
         if 'company_id' in vals:
             for site in self.sudo():
                 if site.company_id.id != vals['company_id'] and (
@@ -144,7 +157,6 @@ class Channel(models.Model):
     @api.constrains('gt_enabled', 'gt_mode', 'gt_qualification', 'gt_company_id', 'gt_website_id',
                     'gt_validity', 'gt_months', 'gt_title', 'gt_signatory')
     def _check_policy(self):
-        check_manager(self.env, self.gt_company_id | self.gt_website_id.company_id | self.website_id.company_id)
         enabled = self.sudo().filtered('gt_enabled')
         requirements = enabled._required_certifications() if enabled else {}
         for course in enabled:
@@ -152,7 +164,21 @@ class Channel(models.Model):
             if error:
                 raise ValidationError(error)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        courses = super().create(vals_list)
+        configured = courses.sudo().filtered(lambda c: c.gt_enabled or c.gt_company_id or c.gt_website_id)
+        if configured:
+            check_manager(self.env, configured.gt_company_id | configured.gt_website_id.company_id |
+                          configured.website_id.company_id)
+        return courses
+
     def write(self, vals):
+        # Odoo 20 runs @api.constrains in sudo mode. Authorize both ends here.
+        if any(key.startswith('gt_') for key in vals):
+            issuer = self.env['res.company'].browse(vals.get('gt_company_id'))
+            sites = self.env['website'].browse(vals.get('gt_website_id'))
+            check_manager(self.env, issuer | sites.company_id)
         if any(key.startswith('gt_') for key in vals) or 'website_id' in vals:
             for course in self.sudo():
                 if course.gt_company_id or any(key.startswith('gt_') for key in vals):
