@@ -1,0 +1,21 @@
+{
+    'name': 'Course Certificate Verification',
+    'summary': 'Configure certificate policies and review eligible eLearning attendees',
+    'author': 'Golok Technology',
+    'support': 'patelyash.gokul@gmail.com',
+    'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Course%20Certificate%20Verification',
+    'version': '20.0.1.0.0',
+    'category': 'Website/eLearning',
+    'license': 'OPL-1',
+    'price': 59.0,
+    'currency': 'USD',
+    'depends': ['website_slides', 'website_slides_survey', 'website', 'portal', 'mail', 'survey'],
+    'data': [
+        'security/groups.xml',
+        'security/ir.access.csv',
+        'views/settings.xml',
+        'views/register.xml',
+    ],
+    'installable': True,
+    'application': False,
+}

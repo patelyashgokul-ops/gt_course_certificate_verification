@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+credential_access,Credential officer,gt.course.credential,group_gt_certificate_officer,cr,
+credential_company,Credential companies,gt.course.credential,,crud,"[('company_id','in',company_ids)]"
+certificate_access,Certificate officer,gt.course.certificate,group_gt_certificate_officer,cr,
+certificate_company,Certificate companies,gt.course.certificate,,crud,"[('company_id','in',company_ids)]"
+certificate_settings,Certificate settings,gt.certificate.settings,group_gt_certificate_manager,crud,
+certificate_course,Certificate courses,slide.channel,group_gt_certificate_officer,r,"[('gt_company_id','in',company_ids)]"
+certificate_enrollment,Certificate attendees,slide.channel.partner,group_gt_certificate_officer,r,"[('channel_id.gt_company_id','in',company_ids),('channel_id.gt_enabled','=',True),'|',('partner_id.company_id','=',False),('partner_id.company_id','in',company_ids)]"
