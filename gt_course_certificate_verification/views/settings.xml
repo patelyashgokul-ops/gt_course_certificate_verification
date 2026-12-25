@@ -1,0 +1,58 @@
+<odoo>
+    <record id="course_policy" model="ir.ui.view">
+        <field name="name">slide.channel.form.certificate.policy</field>
+        <field name="model">slide.channel</field>
+        <field name="inherit_id" ref="website_slides.view_slide_channel_form"/>
+        <field name="arch" type="xml">
+            <page name="options" position="after">
+                <page name="gt_certificate" string="Certificates" groups="gt_course_certificate_verification.group_gt_certificate_manager">
+                    <group><field name="gt_enabled" widget="boolean_toggle"/></group>
+                    <group invisible="not gt_enabled">
+                        <group string="Qualification">
+                            <field name="gt_mode" required="gt_enabled"/>
+                            <field name="gt_qualification" required="gt_enabled"/>
+                            <field name="gt_validity" required="gt_enabled"/>
+                            <field name="gt_months" invisible="gt_validity != 'fixed'"/>
+                        </group>
+                        <group string="Issuing details">
+                            <field name="gt_company_id" required="gt_enabled" options="{'no_create': True}"/>
+                            <field name="gt_website_id" required="gt_enabled" domain="[('company_id','=',gt_company_id)]" options="{'no_create': True}"/>
+                            <field name="gt_title" required="gt_enabled"/>
+                            <field name="gt_signatory"/>
+                        </group>
+                    </group>
+                    <p class="text-muted" invisible="not gt_enabled">This policy identifies eligible attendees. No certificates are issued automatically at this stage.</p>
+                </page>
+            </page>
+        </field>
+    </record>
+    <record id="settings_form" model="ir.ui.view">
+        <field name="name">gt.certificate.settings.form</field>
+        <field name="model">gt.certificate.settings</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="website_id" options="{'no_create': True}" domain="[('company_id','in',context.get('allowed_company_ids', []))]"/>
+                    <field name="company_id"/>
+                    <field name="logo" widget="image" class="oe_avatar"/>
+                    <field name="issuer_name" placeholder="Use company name"/>
+                    <field name="origin" placeholder="https://verify.example.org"/>
+                    <field name="privacy"/>
+                </group>
+                <p class="text-muted">Full names require separate authorization for each certificate. No recipient information is published.</p>
+                <footer>
+                    <button name="action_save" string="Save" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="settings_action" model="ir.actions.act_window">
+        <field name="name">Certificate Settings</field>
+        <field name="res_model">gt.certificate.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="settings_menu" name="Certificate Settings" parent="website_slides.website_slides_menu_configuration"
+              action="settings_action" groups="group_gt_certificate_manager" sequence="25"/>
+</odoo>
